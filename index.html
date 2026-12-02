@@ -1,1 +1,70 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SynthSpace XR</title><style>body{margin:0;background:#101722;color:#e6f4ff;font:16px system-ui}#ui{position:relative;z-index:2;padding:18px;max-width:1000px;margin:auto}button,select{background:#25394b;color:white;border:1px solid #507189;border-radius:8px;padding:10px;margin:4px}button:active{background:#387d92}#panels{display:flex;flex-wrap:wrap;gap:12px}.card{background:#192737;padding:14px;border-radius:14px;flex:1;min-width:230px}.row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0}input[type=range]{width:50%}canvas.xr{position:fixed;inset:0;pointer-events:none}small{color:#a3b9cc}#keys button{min-width:35px;touch-action:none}</style></head><body><div id="ui"><h1>SynthSpace XR <small>0.1</small></h1><p>Two instruments. One live mixer. Connect your USB MIDI keyboard.</p><button id="audio">Enable audio + MIDI</button><select id="devices"><option value="all">All MIDI inputs</option></select><button id="ar">Enter mixed reality</button><button id="panic">Panic / all notes off</button><p id="status">Audio not started.</p><div id="panels"></div><div id="keys"></div><p><small>XR: point a controller at a slider and hold trigger to adjust. Grab header with trigger to move/rotate. Use − / + to resize. Exit XR using headset controls.</small></p></div><script type="module" src="app.js"></script></body></html>
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SynthSpace XR</title>
+<style>
+:root{--bg:#0e1520;--card:#172434;--line:#2a4058;--text:#e9f5ff;--muted:#a9bfd0;--accent:#50e0d1;--accent2:#ffb86b;--accent3:#92b7ff;--warn:#ffd166}
+*{box-sizing:border-box} body{margin:0;background:radial-gradient(circle at top,#162233,#0c121a 55%);color:var(--text);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+#ui{position:relative;z-index:2;padding:16px;max-width:1280px;margin:auto}
+h1{margin:0 0 6px} h1 small{color:var(--muted);font-weight:500}
+p{color:var(--muted)}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0 16px}
+button,select{background:#24384b;color:#fff;border:1px solid #4b6a84;border-radius:10px;padding:10px 12px;font:inherit}
+button:active{transform:translateY(1px)}
+#panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;align-items:start}
+.card{background:rgba(23,36,52,.96);border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:0 8px 22px rgba(0,0,0,.25)}
+.card h2{margin:0 0 10px;font-size:1.1rem}
+.row{display:flex;align-items:center;gap:8px;margin:8px 0;flex-wrap:wrap}
+.row>label{min-width:110px;color:#e6f3ff}
+.value{min-width:52px;text-align:right;color:#fff;opacity:.9}
+input[type=range]{flex:1;min-width:100px}
+.small{font-size:.87rem;color:var(--muted)}
+.midi-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin-top:10px}
+.knob-card{background:linear-gradient(180deg,#314355,#1f2d3b);border:1px solid #546d84;border-radius:12px;padding:8px;text-align:center;min-height:92px}
+.knob{width:34px;height:34px;margin:0 auto 6px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#d7e8f7,#71879f 55%,#273646 57%,#1a2532 100%);border:2px solid rgba(255,255,255,.12);position:relative}
+.knob:after{content:"";position:absolute;left:15px;top:3px;width:3px;height:11px;border-radius:2px;background:#0f1d29}
+.knob-card .cc{font-size:.8rem;color:#9ec1d7}
+.knob-card .bind{font-size:.76rem;color:#fff}
+.xy-pad{margin-top:8px;height:200px;border-radius:16px;border:1px solid #547492;background:
+ linear-gradient(transparent 24%,rgba(255,255,255,.05) 25%,transparent 26%,transparent 49%,rgba(255,255,255,.05) 50%,transparent 51%,transparent 74%,rgba(255,255,255,.05) 75%,transparent 76%),
+ linear-gradient(90deg,transparent 24%,rgba(255,255,255,.05) 25%,transparent 26%,transparent 49%,rgba(255,255,255,.05) 50%,transparent 51%,transparent 74%,rgba(255,255,255,.05) 75%,transparent 76%),
+ radial-gradient(circle at center,rgba(146,183,255,.17),rgba(0,0,0,.15));
+position:relative;touch-action:none}
+.xy-dot{position:absolute;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 0 18px rgba(146,183,255,.9);border:3px solid #7cc5ff;transform:translate(-50%,-50%)}
+.route-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.route-buttons button.active{outline:2px solid var(--warn);background:#415a71}
+.assign{padding:5px 8px;font-size:.8rem}
+.learn-armed{outline:2px solid var(--warn);background:#5b4b19}
+canvas.xr{position:fixed;inset:0;pointer-events:none}
+#keys button{min-width:32px;padding:10px 8px}
+.legend{display:flex;gap:6px;flex-wrap:wrap}.chip{padding:4px 8px;border-radius:999px;background:#253748;border:1px solid #45617b;font-size:.82rem}
+@media (max-width:640px){.row>label{min-width:88px}}
+</style>
+</head>
+<body>
+<div id="ui">
+  <h1>SynthSpace XR <small>0.2 prototype</small></h1>
+  <p>Two instruments, an assignable XY pad, MIDI Learn with a RockJam profile, and double-trigger focus mode in XR.</p>
+  <div class="toolbar">
+    <button id="audio">Enable audio + MIDI</button>
+    <select id="devices"><option value="all">All MIDI inputs</option></select>
+    <button id="ar">Enter mixed reality</button>
+    <button id="panic">Panic / all notes off</button>
+  </div>
+  <p id="status">Audio not started.</p>
+  <div class="legend">
+    <span class="chip">Double trigger in XR to focus / restore a panel</span>
+    <span class="chip">Use Learn on any parameter, then move a MIDI knob</span>
+    <span class="chip">Use X / Y to bind parameters to the XY pad</span>
+  </div>
+  <div id="panels"></div>
+  <div class="card" style="margin-top:12px">
+    <h2>Touch keyboard</h2>
+    <div id="keys"></div>
+  </div>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
